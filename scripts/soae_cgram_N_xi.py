@@ -62,7 +62,7 @@ beta = pcg["beta"]
 xi_max_s = pcg["xi_max_s"]
 
 plot_cumsum = 1
-
+print(T_xi_id)
 if init_xi_max_s > xi_max_s:
     raise ValueError("init_xi_max_s can't be longer than xi_max_s!")
 for T_xi_xi_max_s in [None]:
@@ -127,13 +127,13 @@ for T_xi_xi_max_s in [None]:
                 if T_xi_meth == "int":
                     T_xi_phi = get_T_xi_int(cgram["colossogram"][:, k], xis_s, T_xi_xi_max_s=T_xi_xi_max_s, used_purposefully=True)
                     T_xis[k] = T_xi_phi
-                elif T_xi_meth == "kappa":
+                elif T_xi_meth == "int_kappa":
                     if k in idxs and plot_T_xi:
                         print(f"Plotting {f[k]} Hz...")
                         plot_this_one = True
                         T_xi_plot_fn = f"{species} {wf_idx} {f[k]:.0f} Hz - T_xi [{T_xi_id}, {cgram_id}]"
                     else:
-                        continue
+                        # continue
                         print(f"Processing {f[k]} Hz...")
                         plot_this_one = False
                         T_xi_plot_fn = None
@@ -144,14 +144,14 @@ for T_xi_xi_max_s in [None]:
                         plot_this_one = True
                         T_xi_plot_fn = f"{species} {wf_idx} {f[k]:.0f} Hz - T_xi [{T_xi_id}, {cgram_id}]"
                     else:
-                        continue
+                        # continue
                         print(f"Processing {f[k]} Hz...")
                         plot_this_one = False
                         T_xi_plot_fn = None
                     
                     T_xis[k] = get_T_xi_int_nls(xis_s, cgram["colossogram"][:, k], xi_crop_s, subfolder=T_xi_plot_subfolder, fn=T_xi_plot_fn, plot=plot_this_one)
                 elif T_xi_meth == "int_cor":
-                    raise ValueError("sure you want to do that")
+                    # raise ValueError("sure you want to do that")
                     T_xi_phi, T_xi_phi_est = get_T_xi_int_cor(cgram["colossogram"][:, k], cgram["xis_s"], init_xi_max_s, beta)
                     T_xis[k] = T_xi_phi
 
@@ -167,7 +167,7 @@ for T_xi_xi_max_s in [None]:
                         acf_phi_plot = acf_phi[0:lags_max_plot_idx]
                     
                         # Plot
-                        plt.figure(k, figsize=(15, 8))
+                        plt.figure(figsize=(15, 8))
                         plt.suptitle(f"{species} {wf_idx} - {f[k]:.1f} Hz [{T_xi_id}]")
                         
                         # Plot the first round
@@ -176,7 +176,7 @@ for T_xi_xi_max_s in [None]:
                         plt.plot(lags_ms_plot, acf_phi_plot, color='k')
                         plt.vlines(init_xi_max_s*1000, 0, 1, color='red', label=r'$\xi_\text{max}^\text{init}$')
                         idx = np.argmin(np.abs(lags_ms_plot-init_xi_max_s*1000))
-                        x = lags_ms_plot[0:idx]
+                        x = lags_ms_plot[0:idx+1]
                         zeros = np.zeros(len(x))
                         plt.fill_between(x, zeros, acf_phi_plot[0:idx+1], color='gray', alpha=0.3)
                         plt.vlines(T_xi_phi_est*1000, 0, 1, color='purple', label=r'$T_{\xi}^\text{est}$', alpha=0.5)
@@ -191,7 +191,7 @@ for T_xi_xi_max_s in [None]:
                         plt.vlines(T_xi_phi_est*1000, 0, 1, color='purple', label=r'$T_{\xi}^\text{est}$', alpha=0.5)
                         plt.vlines(T_xi_phi_est*1000*beta, 0, 1, color='red', label=r'$\xi_\text{max}=T_{\xi}^\text{est}*\beta$')
                         idx = np.argmin(np.abs(lags_ms_plot-T_xi_phi_est*1000*beta))
-                        x = lags_ms_plot[0:idx]
+                        x = lags_ms_plot[0:idx+1]
                         zeros = np.zeros(len(x))
                         plt.fill_between(x, zeros, acf_phi_plot[0:idx+1], color='grey', alpha=0.3)
                         plt.vlines(T_xi_phi*1000, 0, 1, color='purple', label=r'$T_{\xi}$')
@@ -202,7 +202,7 @@ for T_xi_xi_max_s in [None]:
                         # Save Fig
                         os.makedirs(os.path.join(dirs[f"T_xi_{T_xi_meth}"], f"Cgram {T_xi_id}"), exist_ok=True)
                         plt.savefig(os.path.join(dirs[f"T_xi_{T_xi_meth}"], f"Cgram {T_xi_id}", f"{species} {wf_idx} {f[k]:.0f} Hz - ACF [{T_xi_id}, {cgram_id}].jpg"))
-
+                        plt.close()
                 else:
                     raise ValueError(f"T_xi_meth={T_xi_meth} not implemented!")
                 

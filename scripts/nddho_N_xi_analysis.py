@@ -29,7 +29,7 @@ num_iters = 10
 
 # qs = [50, 100, 150, 200, 250, 300]
 # qs = [50, 75, 100, 125, 150, 175, 200]
-f_ds = [1000, 5000, 10000]
+f_ds = [1000, 5000, 10000, 15000]
 qs = [20, 40, 60, 80, 100]
 
 fs = 44100
@@ -152,12 +152,21 @@ for k_f_d, f_d in enumerate(f_ds):
 
             # T_xi, T_xi_est = get_T_xi_int_cor(acf, lags_s, init_xi_max_s, beta)
             # T_xi_phi, T_xi_phi_est = get_T_xi_int_cor(acf_phi, lags_s, init_xi_max_s, beta)
+            T_xi_meth = ppc["T_xi_meth"]
             xi_crop_s = ppc["xi_crop_s"]["NDDHO"]
             T_xi_plot_subfolder = "nddho"
             T_xi_plot_fn = f"{nddho_wf_id} - T_xi [{T_xi_id}, {ppc['filt_id']}].jpg"
-            T_xi = get_T_xi_kappa(lags_s, acf, xi_crop_s, lam=lam, subfolder=None, fn=None, plot=False)
-            T_xi_phi = get_T_xi_kappa(lags_s, acf_phi, xi_crop_s, lam=lam, subfolder=T_xi_plot_subfolder, fn=T_xi_plot_fn, plot=plot_T_xi)
-
+            plot_this_one = plot_T_xi and i < 2
+            if T_xi_meth == "int_kappa":
+                T_xi = get_T_xi_kappa(lags_s, acf, xi_crop_s, lam=lam, subfolder=None, fn=None, plot=False)
+                T_xi_phi = get_T_xi_kappa(lags_s, acf_phi, xi_crop_s, lam=lam, subfolder=T_xi_plot_subfolder, fn=T_xi_plot_fn, plot=plot_this_one)
+            elif T_xi_meth == "int_nls":
+                T_xi = get_T_xi_int_nls(lags_s, acf, xi_crop_s, subfolder=None, fn=None, plot=False)
+                T_xi_phi = get_T_xi_int_nls(lags_s, acf_phi, xi_crop_s, subfolder=T_xi_plot_subfolder, fn=T_xi_plot_fn, plot=plot_this_one)
+            if T_xi_meth == "int":
+                T_xi = get_T_xi_int(acf, lags_s, T_xi_xi_max_s=init_xi_max_s, used_purposefully=True)
+                T_xi_phi = get_T_xi_int(acf, lags_s, T_xi_xi_max_s=init_xi_max_s, used_purposefully=True)
+                
             N_xi = T_xi * f_d
             N_xi_phi = T_xi_phi * f_d
             row = {'Q':q, 'CF':f_d, 'f0_fit':fab['f0_fit'], 'mode':'W', 'N_xi':N_xi, 'T_xi':T_xi, 'gamma_L':fab['gamma_L'], 'a_L':fab['a_L'], 'wf_fn':wf_fn, 'f0_max':f_d, 'f0_max_round':f_d, 'T_xi_type':ppc["T_xi_meth"]}

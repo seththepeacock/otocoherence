@@ -174,7 +174,7 @@ def get_dirs(root="C:\\Users\\setht\\Dropbox\\Citadel\\GitHub\\otocoherence"):
     for subfolder in ["scripts", "results", "pickles", "data"]:
         dirs[subfolder] = os.path.join(dirs["oto"], subfolder)
     # results subsubdirs
-    for results_subfolder in ["psd", "cgrams", "T_xi_specs", "T_xi_int_cor", ppc{T_xi_meth}, "figs", "pp_human", "peakc_picked_peaks"]:
+    for results_subfolder in ["psd", "cgrams", "T_xi_specs", "T_xi_int_cor", f"T_xi_{ppc["T_xi_id"]}", "figs", "pp_human", "peakc_picked_peaks"]:
         dirs[results_subfolder] = os.path.join(dirs["results"], results_subfolder)
     for dir in dirs.values():
         os.makedirs(dir, exist_ok=True)
@@ -250,28 +250,33 @@ def get_params_peakc():
     win_type = 'hann'
     hop_s = tau_s / 2
 
+    mode = "phi"
+
     # ---T_xi Extraction---
-    # T_xi_meth = "int_cor"
-    # beta = 5
-    init_xi_max_s = 0.025
-    # init_xi_max_s = None
-    beta=None
-    # str_beta = f", beta={beta}" if T_xi_meth=="int_cor" else ""
-    # T_xi_id = f"{T_xi_meth} {ppc["init_xi_max_s"]*1000:.0f}ms{str_beta}"
-    T_xi_meth = "int_nls"
-    # T_xi_meth = "kappa"
-    lam = 1e-4
-    kappa_C_xi_thresh = 1
+    "int_cor"
+    beta = 5
+    init_xi_max_s = 0.1
+
+    "int_kappa"
+    lam = 1e-1
+    kappa_C_xi_thresh = 1 # No thresh; hopefully won't need now that it's fixed
+
+    T_xi_meth = "int_cor"
     match T_xi_meth:
-        case "kappa":
-            T_xi_id = f"{T_xi_meth}, lam={lam}, thresh={kappa_C_xi_thresh}"
+        case "int_kappa":
+            T_xi_id = f"int_kappa, lam={lam}, thresh={kappa_C_xi_thresh}"
         case "int_nls":
-            T_xi_id = f"{T_xi_meth}"
-    xi_crop_s_non_human = 0.3
+            T_xi_id = f"int_nls"
+        case "int":
+            T_xi_id = f"int {init_xi_max_s*1000:.0f}ms"
+        case "int_cor":
+            T_xi_id = f"int_cor {init_xi_max_s*1000:.0f}ms, beta={beta}"
+        case "int_thresh""
+        
+
+    xi_crop_s_non_human = 0.5
     xi_crop_s_human = 3.0
     xi_crop_s = {"Human":xi_crop_s_human, "Anole":xi_crop_s_non_human, "Tokay":xi_crop_s_non_human, "Owl":xi_crop_s_non_human, "NDDHO":xi_crop_s_non_human}
-
-    mode = "phi"
 
     # ---Lorentzian Fitting and Bandpass Filtering---
     crop_bw = 200
@@ -1096,7 +1101,7 @@ def get_knee_nls(x, y):
 
     y_fit = model(x, *popt)
 
-    return x_knee, y_fit, popt
+    return min(x_knee, x[-1]), y_fit, popt
 
 
 
@@ -1268,9 +1273,9 @@ def get_T_xi_int_nls(
         fig.tight_layout()
 
         dirs = get_dirs()
-        folder = os.path.join(dirs["T_xi_int_nls"], subfolder)
+        ppc = get_params_peakc()
+        folder = os.path.join(dirs[f"T_xi_{ppc["T_xi_id"]}"], subfolder)
         os.makedirs(folder, exist_ok=True)
-
         fig.savefig(
             os.path.join(folder, f"{fn}.jpg"),
             dpi=300,
@@ -1405,7 +1410,8 @@ def get_T_xi_kappa(xis_s, C_xi, xi_crop_s, subfolder=None, fn=None, plot=False, 
 
         fig.tight_layout()
         dirs = get_dirs()
-        folder = os.path.join(dirs["T_xi_kappa"], subfolder)
+        ppc = get_params_peakc()
+        folder = os.path.join(dirs[f"T_xi_{ppc["T_xi_id"]}"], subfolder)
         os.makedirs(folder, exist_ok=True)
         fig.savefig(os.path.join(folder, f"{fn}.jpg"),
                     dpi=300, bbox_inches='tight')

@@ -138,9 +138,12 @@ for species in speciess:
             xi_crop_s = ppc["xi_crop_s"][species]
             T_xi_plot_subfolder = "peak-centric"
             T_xi_plot_fn = f"{species} {wf_idx} {f0_max_round:.0f} Hz - T_xi [{T_xi_id}, {filt_id}].jpg"
-            T_xi = get_T_xi_kappa(lags_s, acf, xi_crop_s, lam=lam, subfolder=None, fn=None, plot=False)
-            T_xi_phi = get_T_xi_kappa(lags_s, acf_phi, xi_crop_s, lam=lam, subfolder=T_xi_plot_subfolder, fn=T_xi_plot_fn, plot=plot_T_xi)
-
+            if T_xi_meth == "int_kappa":
+                T_xi = get_T_xi_kappa(lags_s, acf, xi_crop_s, lam=lam, subfolder=None, fn=None, plot=False)
+                T_xi_phi = get_T_xi_kappa(lags_s, acf_phi, xi_crop_s, lam=lam, subfolder=T_xi_plot_subfolder, fn=T_xi_plot_fn, plot=plot_T_xi)
+            elif T_xi_meth == "int_nls":
+                T_xi = get_T_xi_int_nls(lags_s, acf, xi_crop_s, subfolder=None, fn=None, plot=False)
+                T_xi_phi = get_T_xi_int_nls(lags_s, acf_phi, xi_crop_s, subfolder=T_xi_plot_subfolder, fn=T_xi_plot_fn, plot=plot_T_xi)
             # Prep to plot T_xi calculation (old way)
             if 0:
                 xi_max_s_plot = max([T_xi_phi, init_xi_max_s, T_xi_est * beta]) * 1.2
