@@ -127,6 +127,38 @@ for T_xi_xi_max_s in [None]:
                 if T_xi_meth == "int":
                     T_xi_phi = get_T_xi_int(cgram["colossogram"][:, k], xis_s, T_xi_xi_max_s=T_xi_xi_max_s, used_purposefully=True)
                     T_xis[k] = T_xi_phi
+                if T_xi_meth == "int_thresh":
+                    T_xi_phi, T_xi_xi_max_s, T_xi_xi_max_idx = get_T_xi_int_thresh(xis_s, cgram["colossogram"][:, k], C_thresh=pcg["C_thresh"], xi_thresh_s=pcg["xi_thresh_s"])
+                    if T_xi_xi_max_idx == len(xis_s)-1:
+                        if 500 <= f[k] and f[k] <= 15000:
+                            raise ValueError (f"Frequency {f[k]} Hz is problematic")
+                    T_xis[k] = T_xi_phi
+
+                    if plot_T_xi and (k in idxs):
+                        # Plot
+                        plt.close('all')
+                        plt.figure(figsize=(15, 8))
+                        plt.suptitle(f"{species} {wf_idx} - {f[k]:.1f} Hz [{T_xi_id}]")
+                        
+                        # Plot the first round
+                        plt.title(rf"$\xi_\text{{max}}=${T_xi_xi_max_s*1000:.3g} ms, $T_\xi=${T_xi_phi*1000:.3g} ms")
+                        plt.plot(xis_s*1000, cgram["colossogram"][:, k], color='k')
+                        # Mark xi_max
+                        # plt.vlines(T_xi_xi_max_s*1000, 0, 1, color='red', label=r'$\xi_\text{max}$')
+                        # Mark xi_Thresh
+                        plt.vlines(pcg["xi_thresh_s"]*1000, 0, 1, color='green', label=r'$\xi_\text{thresh}$')
+                        # Mark C_thresh
+                        plt.hlines(pcg["C_thresh"], xis_s[0]*1000, xis_s[-1]*1000, color='purple', label=r'$C_\text{thresh}$')
+                        # Shade
+                        x = xis_s[0:T_xi_xi_max_idx+1]*1000
+                        zeros = np.zeros(len(x))
+                        plt.fill_between(x, zeros, cgram["colossogram"][:, k][0:T_xi_xi_max_idx+1], color='gray', alpha=0.3)
+
+                        plt.xlabel(r"$\xi$ [ms]")
+                        plt.ylabel(r"$C_\xi$")
+                        plt.legend(loc='upper right')
+                        os.makedirs(os.path.join(dirs[f"T_xi_{T_xi_id}"], f"Cgram {T_xi_id}"), exist_ok=True)
+                        plt.savefig(os.path.join(dirs[f"T_xi_{T_xi_id}"], f"Cgram {T_xi_id}", f"{species} {wf_idx} {f[k]:.0f} Hz - ACF [{T_xi_id}, {cgram_id}].jpg"))
                 elif T_xi_meth == "int_kappa":
                     if k in idxs and plot_T_xi:
                         print(f"Plotting {f[k]} Hz...")
@@ -200,8 +232,8 @@ for T_xi_xi_max_s in [None]:
                         plt.legend(loc='upper right')
 
                         # Save Fig
-                        os.makedirs(os.path.join(dirs[f"T_xi_{T_xi_meth}"], f"Cgram {T_xi_id}"), exist_ok=True)
-                        plt.savefig(os.path.join(dirs[f"T_xi_{T_xi_meth}"], f"Cgram {T_xi_id}", f"{species} {wf_idx} {f[k]:.0f} Hz - ACF [{T_xi_id}, {cgram_id}].jpg"))
+                        os.makedirs(os.path.join(dirs[f"T_xi_{T_xi_id}"], f"Cgram {T_xi_id}"), exist_ok=True)
+                        plt.savefig(os.path.join(dirs[f"T_xi_{T_xi_id}"], f"Cgram {T_xi_id}", f"{species} {wf_idx} {f[k]:.0f} Hz - ACF [{T_xi_id}, {cgram_id}].jpg"))
                         plt.close()
                 else:
                     raise ValueError(f"T_xi_meth={T_xi_meth} not implemented!")

@@ -170,11 +170,13 @@ def get_dirs(root="C:\\Users\\setht\\Dropbox\\Citadel\\GitHub\\otocoherence"):
     dirs = {}
     dirs["oto"] = root
     ppc = get_params_peakc()
+    
     # Get subfolders
     for subfolder in ["scripts", "results", "pickles", "data"]:
         dirs[subfolder] = os.path.join(dirs["oto"], subfolder)
+    
     # results subsubdirs
-    for results_subfolder in ["psd", "cgrams", "T_xi_specs", "T_xi_int_cor", f"T_xi_{ppc["T_xi_id"]}", "figs", "pp_human", "peakc_picked_peaks"]:
+    for results_subfolder in ["psd", "cgrams", "T_xi_specs", f"T_xi_{ppc["T_xi_id"]}", "figs", "pp_human", "peakc_picked_peaks"]:
         dirs[results_subfolder] = os.path.join(dirs["results"], results_subfolder)
     for dir in dirs.values():
         os.makedirs(dir, exist_ok=True)
@@ -261,7 +263,11 @@ def get_params_peakc():
     lam = 1e-1
     kappa_C_xi_thresh = 1 # No thresh; hopefully won't need now that it's fixed
 
-    T_xi_meth = "int_cor"
+    "int_thresh"
+    C_thresh = 0.1
+    xi_thresh_s = 0.01
+
+    T_xi_meth = "int_thresh"
     match T_xi_meth:
         case "int_kappa":
             T_xi_id = f"int_kappa, lam={lam}, thresh={kappa_C_xi_thresh}"
@@ -271,8 +277,9 @@ def get_params_peakc():
             T_xi_id = f"int {init_xi_max_s*1000:.0f}ms"
         case "int_cor":
             T_xi_id = f"int_cor {init_xi_max_s*1000:.0f}ms, beta={beta}"
-        case "int_thresh""
-        
+        case "int_thresh":
+            T_xi_id = f"int_thresh {xi_thresh_s*1000:.0f}ms, C_thresh={C_thresh}"
+
 
     xi_crop_s_non_human = 0.5
     xi_crop_s_human = 3.0
@@ -321,6 +328,8 @@ def get_params_peakc():
         "lam":lam,
         "xi_crop_s":xi_crop_s,
         "kappa_C_xi_thresh":kappa_C_xi_thresh,
+        "C_thresh":C_thresh,
+        "xi_thresh_s":xi_thresh_s,
     }
     # Add final ids
     filt_id = f"bw={ppc['bw_filt_thresh']*100:.0f}p max, kaiser, df={ppc['bpf_params']["df"]}hz, rip={ppc['bpf_params']["rip"]}db, crop={ppc["crop_bw"]}hz, tau={ppc["tau_s"]*1000:.0f}ms, hop_psd={ppc["hop_s"]*1000:.0f}ms, nfft={ppc["nfft"]}, win={ppc["win_type"]}"
@@ -375,8 +384,9 @@ def get_params_cgram(verbose=True):
     xi_max_s = 0.5
 
     # Threshold using GWN
-    gwn_mean = 0.00393
-    gwn_std = 0.000658
+    # GWN: T_xi = 0.00566 s +\- 0.000568 s
+    gwn_mean = 0.00566
+    gwn_std = 0.000568
     T_xi_thresh = gwn_mean + gwn_std
 
     fmin = 500 # filtering out down to 300, and get weird effects around 300 too due to it
@@ -418,7 +428,9 @@ def get_params_cgram(verbose=True):
         "T_xi_thresh": T_xi_thresh, 
         "lam":lam,
         "xi_crop_s":ppc["xi_crop_s"],
-        "kappa_C_xi_thresh":ppc["kappa_C_xi_thresh"]
+        "kappa_C_xi_thresh":ppc["kappa_C_xi_thresh"],
+        "C_thresh":ppc["C_thresh"],
+        "xi_thresh_s":ppc["xi_thresh_s"]
     }
 
     return pcg
@@ -1462,13 +1474,41 @@ def get_T_xi_int(acf, lags_s, T_xi_xi_max_s=None, used_purposefully=False):
         raise ValueError("lags_s has inconsistent steps!")
 
     if T_xi_xi_max_s > lags_s[-1]:
-        raise ValueError("T_xi_xi_max_s can't be longer than the length of the C_xi/acf you put in! you put in!")
+        raise ValueError("T_xi_xi_max_s can't be longer than the length of the C_xi/acf you put in!")
 
     max_idx = np.argmin(np.abs(lags_s-T_xi_xi_max_s))
     acf = acf[0:max_idx+1] # Include the max lag
   
     T_xi = np.sum(acf)*delta_x
     return T_xi
+
+def get_T_xi_int_thresh(xis_s, C_xi, xi_thresh_s, C_thresh):
+
+    delta_x = xis_s[1]-xis_s[0]
+    # Check lags_s makes sense
+    if np.any(xis_s < 0) or np.any(xis_s[1:])==0:
+        raise ValueError("xis_s doesn't make sense!")
+    if np.abs((xis_s[-1]-xis_s[-2])-delta_x) > 1e-4:
+        print(xis_s)
+        raise ValueError("xis_s has inconsistent steps!")
+
+    # Get first idx that is both past xi_thresh_s and has C_xi[idx] < C_thresh
+    idxs = np.where((xis_s >= xi_thresh_s) & (C_xi < C_thresh))[0]
+
+    if idxs.size:
+        T_xi_xi_max_idx = idxs[0] 
+    else:
+        T_xi_xi_max_idx = len(xis_s) - 1
+        print(f"C_xi doesn't drop below {C_thresh} (at least, not after xi={xi_thresh_s*1000}ms)!")
+        # raise ValueError(f"C_xi doesn't drop below {C_thresh} (at least, not after xi={xi_thresh_s*1000}ms)!")
+
+    C_xi_cropped = C_xi[0:T_xi_xi_max_idx + 1] # Include the max lag
+  
+    T_xi = np.sum(C_xi_cropped)*delta_x
+
+    T_xi_xi_max_s = xis_s[T_xi_xi_max_idx] # this is the last the index that IS included in the integral (since idx+1 above)
+
+    return T_xi, T_xi_xi_max_s, T_xi_xi_max_idx 
 
 def fit_exp(x, acf):
     # --- Initial guesses ---
