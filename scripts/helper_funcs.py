@@ -265,7 +265,8 @@ def get_params_peakc():
 
     "int_thresh"
     C_thresh = 0.1
-    xi_thresh_s = 0.01
+    xi_start_pc_s = 0
+    xi_start_pa_s = 0.01
 
     T_xi_meth = "int_thresh"
     match T_xi_meth:
@@ -278,7 +279,7 @@ def get_params_peakc():
         case "int_cor":
             T_xi_id = f"int_cor {init_xi_max_s*1000:.0f}ms, beta={beta}"
         case "int_thresh":
-            T_xi_id = f"int_thresh {xi_thresh_s*1000:.0f}ms, C_thresh={C_thresh}"
+            T_xi_id = f"int_thresh {C_thresh}, xi_start_pa={xi_start_pa_s*1000:.0f}ms, xi_start_pc={xi_start_pc_s*1000:.0f}ms"
 
 
     xi_crop_s_non_human = 0.5
@@ -329,7 +330,8 @@ def get_params_peakc():
         "xi_crop_s":xi_crop_s,
         "kappa_C_xi_thresh":kappa_C_xi_thresh,
         "C_thresh":C_thresh,
-        "xi_thresh_s":xi_thresh_s,
+        "xi_start_pc_s":xi_start_pc_s,
+        "xi_start_pa_s":xi_start_pa_s
     }
     # Add final ids
     filt_id = f"bw={ppc['bw_filt_thresh']*100:.0f}p max, kaiser, df={ppc['bpf_params']["df"]}hz, rip={ppc['bpf_params']["rip"]}db, crop={ppc["crop_bw"]}hz, tau={ppc["tau_s"]*1000:.0f}ms, hop_psd={ppc["hop_s"]*1000:.0f}ms, nfft={ppc["nfft"]}, win={ppc["win_type"]}"
@@ -385,6 +387,7 @@ def get_params_cgram(verbose=True):
 
     # Threshold using GWN
     # GWN: T_xi = 0.00566 s +\- 0.000568 s
+    
     gwn_mean = 0.00566
     gwn_std = 0.000568
     T_xi_thresh = gwn_mean + gwn_std
@@ -430,7 +433,8 @@ def get_params_cgram(verbose=True):
         "xi_crop_s":ppc["xi_crop_s"],
         "kappa_C_xi_thresh":ppc["kappa_C_xi_thresh"],
         "C_thresh":ppc["C_thresh"],
-        "xi_thresh_s":ppc["xi_thresh_s"]
+        "xi_start_pc_s":ppc["xi_start_pc_s"],
+        "xi_start_pa_s":ppc["xi_start_pa_s"]
     }
 
     return pcg
@@ -1482,7 +1486,7 @@ def get_T_xi_int(acf, lags_s, T_xi_xi_max_s=None, used_purposefully=False):
     T_xi = np.sum(acf)*delta_x
     return T_xi
 
-def get_T_xi_int_thresh(xis_s, C_xi, xi_thresh_s, C_thresh):
+def get_T_xi_int_thresh(xis_s, C_xi, xi_start_s, C_thresh):
 
     delta_x = xis_s[1]-xis_s[0]
     # Check lags_s makes sense
@@ -1492,15 +1496,15 @@ def get_T_xi_int_thresh(xis_s, C_xi, xi_thresh_s, C_thresh):
         print(xis_s)
         raise ValueError("xis_s has inconsistent steps!")
 
-    # Get first idx that is both past xi_thresh_s and has C_xi[idx] < C_thresh
-    idxs = np.where((xis_s >= xi_thresh_s) & (C_xi < C_thresh))[0]
+    # Get first idx that is both past xi_start_s and has C_xi[idx] < C_thresh
+    idxs = np.where((xis_s >= xi_start_s) & (C_xi < C_thresh))[0]
 
     if idxs.size:
         T_xi_xi_max_idx = idxs[0] 
     else:
         T_xi_xi_max_idx = len(xis_s) - 1
-        print(f"C_xi doesn't drop below {C_thresh} (at least, not after xi={xi_thresh_s*1000}ms)!")
-        # raise ValueError(f"C_xi doesn't drop below {C_thresh} (at least, not after xi={xi_thresh_s*1000}ms)!")
+        print(f"C_xi doesn't drop below {C_thresh} (at least, not after xi={xi_start_s*1000}ms)!")
+        # raise ValueError(f"C_xi doesn't drop below {C_thresh} (at least, not after xi={xi_start_s*1000}ms)!")
 
     C_xi_cropped = C_xi[0:T_xi_xi_max_idx + 1] # Include the max lag
   

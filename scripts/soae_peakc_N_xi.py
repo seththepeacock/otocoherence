@@ -138,57 +138,95 @@ for species in speciess:
             xi_crop_s = ppc["xi_crop_s"][species]
             T_xi_plot_subfolder = "peak-centric"
             T_xi_plot_fn = f"{species} {wf_idx} {f0_max_round:.0f} Hz - T_xi [{T_xi_id}, {filt_id}].jpg"
-            if T_xi_meth == "int_kappa":
+            if T_xi_meth == "int_thresh": 
+                T_xi, _, _ = get_T_xi_int_thresh(lags_s, acf, C_thresh=ppc["C_thresh"], xi_start_s=ppc["xi_start_pc_s"])
+                T_xi_phi, T_xi_xi_max_s, T_xi_xi_max_idx = get_T_xi_int_thresh(lags_s, acf_phi, C_thresh=ppc["C_thresh"], xi_start_s=ppc["xi_start_pc_s"])
+                if T_xi_xi_max_s > 3:
+                    raise ValueError (f"Had to go longer than 3s out on {species} {wf_idx} {f0_max_round:.0f} Hz!")
+            elif T_xi_meth == "int_kappa":
                 T_xi = get_T_xi_kappa(lags_s, acf, xi_crop_s, lam=lam, subfolder=None, fn=None, plot=False)
                 T_xi_phi = get_T_xi_kappa(lags_s, acf_phi, xi_crop_s, lam=lam, subfolder=T_xi_plot_subfolder, fn=T_xi_plot_fn, plot=plot_T_xi)
             elif T_xi_meth == "int_nls":
                 T_xi = get_T_xi_int_nls(lags_s, acf, xi_crop_s, subfolder=None, fn=None, plot=False)
                 T_xi_phi = get_T_xi_int_nls(lags_s, acf_phi, xi_crop_s, subfolder=T_xi_plot_subfolder, fn=T_xi_plot_fn, plot=plot_T_xi)
-            # Prep to plot T_xi calculation (old way)
-            if 0:
-                xi_max_s_plot = max([T_xi_phi, init_xi_max_s, T_xi_est * beta]) * 1.2
-                lags_max_plot_idx = np.argmin(np.abs(lags_s-xi_max_s_plot))
-                lags_ms_plot = lags_s[0:lags_max_plot_idx] * 1000
-                acf_plot = acf[0:lags_max_plot_idx]
-                acf_phi_plot = acf_phi[0:lags_max_plot_idx]
-            
-                # Plot
-                plt.figure(f"{f0_max_round} ACF", figsize=(15, 8))
-                plt.suptitle(f"{species} {wf_idx} - {f0_max_round} Hz [{T_xi_id}]")
+
+            if plot_T_xi:
+                if T_xi_meth == "int_thresh":
+                    # Plot
+                    plt.close('all')
+                    plt.figure(figsize=(15, 8))
+                    plt.suptitle(f"{species} {wf_idx} - {f0_max_round} Hz [{T_xi_id}]")
+
+                    # Prep to plot T_xi calculation
+                    xi_max_s_plot = T_xi_xi_max_s * 2
+                    lags_max_plot_idx = np.argmin(np.abs(lags_s-xi_max_s_plot))
+                    lags_ms_plot = lags_s[0:lags_max_plot_idx+1] * 1000
+                    acf_phi_plot = acf_phi[0:lags_max_plot_idx+1]
+
+                    # Plot the first round
+                    plt.title(rf"$\xi_\text{{max}}=${T_xi_xi_max_s*1000:.3g} ms, $T_\xi=${T_xi_phi*1000:.3g} ms")
+                    plt.plot(lags_ms_plot, acf_phi_plot, color='k')
+                    # Mark xi_max
+                    # plt.vlines(T_xi_xi_max_s*1000, 0, 1, color='red', label=r'$\xi_\text{max}$')
+                    # Mark xi_Thresh
+                    plt.vlines(ppc["xi_start_pc_s"]*1000, 0, ppc["C_thresh"], color='green', label=r'$\xi_\text{thresh}$')
+                    # Mark C_thresh
+                    plt.hlines(ppc["C_thresh"], lags_ms_plot[0], lags_ms_plot[-1], color='purple', label=r'$C_\text{thresh}$')
+                    # Shade
+                    x = lags_ms_plot[0:T_xi_xi_max_idx+1]
+                    zeros = np.zeros(len(x))
+                    plt.fill_between(x, zeros, acf_phi_plot[0:T_xi_xi_max_idx+1], color='gray', alpha=0.3)
+
+                    plt.xlabel(r"$\xi$ [ms]")
+                    plt.ylabel(r"$C_\xi$")
+                    plt.ylim(0, 1)
+                    plt.legend(loc='upper right')
+                    os.makedirs(os.path.join(dirs[f"T_xi_{T_xi_id}"], T_xi_plot_subfolder), exist_ok=True)
+                    plt.savefig(os.path.join(dirs[f"T_xi_{T_xi_id}"], T_xi_plot_subfolder, T_xi_plot_fn))
+                elif T_xi_meth == "int_cor":
+                    xi_max_s_plot = max([T_xi_phi, init_xi_max_s, T_xi_est * beta]) * 1.2
+                    lags_max_plot_idx = np.argmin(np.abs(lags_s-xi_max_s_plot))
+                    lags_ms_plot = lags_s[0:lags_max_plot_idx] * 1000
+                    acf_plot = acf[0:lags_max_plot_idx]
+                    acf_phi_plot = acf_phi[0:lags_max_plot_idx]
                 
-                # Plot the first round
-                plt.subplot(1, 2, 1)
-                plt.title(rf"$T_\xi^\text{{est}} =$ {T_xi_phi_est*1000:.3g} ms")
-                plt.plot(lags_ms_plot, acf_phi_plot, color='k')
-                plt.vlines(init_xi_max_s*1000, 0, 1, color='red', label=r'$\xi_\text{max}^\text{init}$')
-                idx = np.argmin(np.abs(lags_ms_plot-init_xi_max_s*1000))
-                x = lags_ms_plot[0:idx]
-                zeros = np.zeros(len(x))
-                plt.fill_between(x, zeros, acf_phi_plot[0:idx], color='gray', alpha=0.3)
-                plt.vlines(T_xi_phi_est*1000, 0, 1, color='purple', label=r'$T_{\xi}^\text{est}$', alpha=0.5)
-                plt.xlabel(r"$\xi$ [ms]")
-                plt.ylabel(r"$C_\xi$")
-                plt.legend(loc='upper right')
+                    # Plot
+                    plt.figure(f"{f0_max_round} ACF", figsize=(15, 8))
+                    plt.suptitle(f"{species} {wf_idx} - {f0_max_round} Hz [{T_xi_id}]")
+                    
+                    # Plot the first round
+                    plt.subplot(1, 2, 1)
+                    plt.title(rf"$T_\xi^\text{{est}} =$ {T_xi_phi_est*1000:.3g} ms")
+                    plt.plot(lags_ms_plot, acf_phi_plot, color='k')
+                    plt.vlines(init_xi_max_s*1000, 0, 1, color='red', label=r'$\xi_\text{max}^\text{init}$')
+                    idx = np.argmin(np.abs(lags_ms_plot-init_xi_max_s*1000))
+                    x = lags_ms_plot[0:idx]
+                    zeros = np.zeros(len(x))
+                    plt.fill_between(x, zeros, acf_phi_plot[0:idx], color='gray', alpha=0.3)
+                    plt.vlines(T_xi_phi_est*1000, 0, 1, color='purple', label=r'$T_{\xi}^\text{est}$', alpha=0.5)
+                    plt.xlabel(r"$\xi$ [ms]")
+                    plt.ylabel(r"$C_\xi$")
+                    plt.legend(loc='upper right')
 
-                # Second Round
-                plt.subplot(1, 2, 2)
-                plt.title(rf"$T_\xi =$ {T_xi_phi*1000:.3g} ms ({100*(T_xi_phi-T_xi_phi_est) / T_xi_phi_est:.1f}%)")
-                plt.plot(lags_ms_plot, acf_phi_plot, color='k')
-                plt.vlines(T_xi_phi_est*1000, 0, 1, color='purple', label=r'$T_{\xi}^\text{est}$', alpha=0.5)
-                plt.vlines(T_xi_phi_est*1000*beta, 0, 1, color='red', label=r'$\xi_\text{max}=T_{\xi}^\text{est}*\beta$')
-                idx = np.argmin(np.abs(lags_ms_plot-T_xi_phi_est*1000*beta))
-                x = lags_ms_plot[0:idx]
-                zeros = np.zeros(len(x))
-                plt.fill_between(x, zeros, acf_phi_plot[0:idx], color='grey', alpha=0.3)
-                plt.vlines(T_xi_phi*1000, 0, 1, color='purple', label=r'$T_{\xi}$')
-                plt.xlabel(r"$\xi$ [ms]")
-                plt.ylabel(r"$C_\xi$")
-                plt.legend(loc='upper right')
+                    # Second Round
+                    plt.subplot(1, 2, 2)
+                    plt.title(rf"$T_\xi =$ {T_xi_phi*1000:.3g} ms ({100*(T_xi_phi-T_xi_phi_est) / T_xi_phi_est:.1f}%)")
+                    plt.plot(lags_ms_plot, acf_phi_plot, color='k')
+                    plt.vlines(T_xi_phi_est*1000, 0, 1, color='purple', label=r'$T_{\xi}^\text{est}$', alpha=0.5)
+                    plt.vlines(T_xi_phi_est*1000*beta, 0, 1, color='red', label=r'$\xi_\text{max}=T_{\xi}^\text{est}*\beta$')
+                    idx = np.argmin(np.abs(lags_ms_plot-T_xi_phi_est*1000*beta))
+                    x = lags_ms_plot[0:idx]
+                    zeros = np.zeros(len(x))
+                    plt.fill_between(x, zeros, acf_phi_plot[0:idx], color='grey', alpha=0.3)
+                    plt.vlines(T_xi_phi*1000, 0, 1, color='purple', label=r'$T_{\xi}$')
+                    plt.xlabel(r"$\xi$ [ms]")
+                    plt.ylabel(r"$C_\xi$")
+                    plt.legend(loc='upper right')
 
-                # Save Fig
-                os.makedirs(os.path.join(dirs[f"T_xi_{T_xi_meth}"], f"Peakc {T_xi_id}"), exist_ok=True)
-                plt.savefig(os.path.join(dirs[f"T_xi_{T_xi_meth}"], f"Peakc {T_xi_id}", f"{species} {wf_idx} {f0_max_round} Hz - ACF [{T_xi_id}, {filt_id}].jpg"))
-                # plt.savefig(os.path.join(dirs[f"T_xi_{T_xi_meth}"], f"LONG XMAX Peakc {T_xi_id} {species} {wf_idx} {f0_max_round} Hz - ACF [].jpg"))
+                    # Save Fig
+                    os.makedirs(os.path.join(dirs[f"T_xi_{T_xi_meth}"], f"Peakc {T_xi_id}"), exist_ok=True)
+                    plt.savefig(os.path.join(dirs[f"T_xi_{T_xi_meth}"], f"Peakc {T_xi_id}", f"{species} {wf_idx} {f0_max_round} Hz - ACF [{T_xi_id}, {filt_id}].jpg"))
+                    # plt.savefig(os.path.join(dirs[f"T_xi_{T_xi_meth}"], f"LONG XMAX Peakc {T_xi_id} {species} {wf_idx} {f0_max_round} Hz - ACF [].jpg"))
 
             row = {'species':species, 'wf_idx':wf_idx, 'f0_fit':fab['f0_fit'], 'mode':'W', 'T_xi':T_xi, 'gamma_L':fab['gamma_L'], 'a_L':fab['a_L'], 'wf_fn':wf_fn, 'f0_max':f0_max_saved, 'f0_max_round':f0_max_round, 'T_xi_type':T_xi_meth}
             row_phi = {'species':species, 'wf_idx':wf_idx, 'f0_fit':fab['f0_fit'], 'mode':'phi', 'T_xi':T_xi_phi, 'gamma_L':fab['gamma_L'], 'a_L':fab['a_L'], 'wf_fn':wf_fn, 'f0_max':f0_max_saved, 'f0_max_round':f0_max_round, 'T_xi_type':T_xi_meth}
