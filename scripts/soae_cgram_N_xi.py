@@ -61,6 +61,9 @@ init_xi_max_s = pcg["init_xi_max_s"]
 beta = pcg["beta"]
 xi_max_s = pcg["xi_max_s"]
 
+# gwn_comparison = (pcg["gwn_mean"]-5*pcg["gwn_std"])
+gwn_comparison = 0.001
+
 plot_cumsum = 1
 print(T_xi_id)
 if init_xi_max_s > xi_max_s:
@@ -133,8 +136,14 @@ for T_xi_xi_max_s in [None]:
                         if 500 <= f[k] and f[k] <= 15000:
                             raise ValueError (f"Frequency {f[k]} Hz is problematic")
                     T_xis[k] = T_xi_phi
-
-                    if plot_T_xi and ((k in idxs) or T_xi_phi < (pcg["gwn_mean"]-2*pcg["gwn_std"])):
+                    superlow=False
+                    str_superlow=""
+                    xmax=None
+                    if T_xi_phi < gwn_comparison:
+                        superlow=True
+                        str_superlow="SUPERLOW "
+                        xmax=100
+                    if plot_T_xi and ((k in idxs) or superlow):
                         # Plot
                         plt.close('all')
                         plt.figure(figsize=(15, 8))
@@ -152,15 +161,18 @@ for T_xi_xi_max_s in [None]:
                         # Shade
                         x = xis_s[0:T_xi_xi_max_idx+1]*1000
                         zeros = np.zeros(len(x))
-                        plt.fill_between(x, zeros, cgram["colossogram"][:, k][0:T_xi_xi_max_idx+1], color='gray', alpha=0.3)
+                        plt.fill_between(x, zeros, cgram["colossogram"][:, k][0:T_xi_xi_max_idx+1], color='gray', alpha=0.5)
 
                         plt.xlabel(r"$\xi$ [ms]")
                         plt.ylabel(r"$C_\xi$")
                         plt.ylim(0, 1)
-                        plt.xlim(1000*xis_s[0], 1000*xis_s[T_xi_xi_max_idx+1]*2)
+                        if xmax is None:
+                            plt.xlim(1000*xis_s[0], 1000*xis_s[T_xi_xi_max_idx+1]*2)
+                        else:
+                            plt.xlim(1000*xis_s[0], xmax)
                         plt.legend(loc='upper right')
                         os.makedirs(os.path.join(dirs[f"T_xi_{T_xi_id}"], T_xi_plot_subfolder), exist_ok=True)
-                        plt.savefig(os.path.join(dirs[f"T_xi_{T_xi_id}"], T_xi_plot_subfolder, f"{species} {wf_idx} {f[k]:.0f} Hz - ACF [{T_xi_id}, {cgram_id}].jpg"))
+                        plt.savefig(os.path.join(dirs[f"T_xi_{T_xi_id}"], T_xi_plot_subfolder, f"{species} {wf_idx} {str_superlow}{f[k]:.0f} Hz - ACF [{T_xi_id}, {cgram_id}].jpg"))
                 elif T_xi_meth == "int_kappa":
                     if k in idxs and plot_T_xi:
                         print(f"Plotting {f[k]} Hz...")

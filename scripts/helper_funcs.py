@@ -264,9 +264,12 @@ def get_params_peakc():
     kappa_C_xi_thresh = 1 # No thresh; hopefully won't need now that it's fixed
 
     "int_thresh"
-    C_thresh = 0.1
+    C_thresh = 0.1 # 0.05 means that sometimes it will never dip below it/also brings up T_xi noise floor, while making almost no difference on NDDHO plot
     xi_start_pc_s = 0
-    xi_start_pa_s = 0.01
+    xi_start_pa_s = 0.01 # 0.01 should have a higher noise floor since ones that truly end early are artificially extended longer;
+    # only danger is that 0.005 may cut off true guys too early let's see!
+    # ...it doesn't, but it does cut off between-peak guys super early... which might not be desirable! 
+    # yeah, i think we don't want that since we don't want the weird flukey initial fluctuations to impact the later appreciable (if still small) Cxi
 
     T_xi_meth = "int_thresh"
     match T_xi_meth:
@@ -385,14 +388,6 @@ def get_params_cgram(verbose=True):
     delta_xi_s = xi_min_s
     xi_max_s = 0.5
 
-    # Threshold using GWN
-    # GWN: T_xi = 0.00566 s +\- 0.000568 s
-    
-    gwn_mean = 0.00566
-    gwn_std = 0.000568
-    T_xi_thresh = gwn_mean + gwn_std
-
-    fmin = 500 # filtering out down to 300, and get weird effects around 300 too due to it
 
     ppc = get_params_peakc()
     T_xi_meth = ppc["T_xi_meth"]
@@ -403,6 +398,23 @@ def get_params_cgram(verbose=True):
     beta = ppc['beta']
     T_xi_id = ppc["T_xi_id"]
     lam = ppc["lam"]
+
+    # Threshold using GWN
+    
+    if ppc["xi_start_pa_s"] == 0.005:
+        # GWN: T_xi = 0.00566 s +\- 0.000541 s for 5ms
+        gwn_mean = 0.00566
+        gwn_std = 0.000541
+    elif ppc["xi_start_pa_s"] == 0.01:
+        # GWN: T_xi = 0.00566 s +\- 0.000541 s for 10ms too!
+        gwn_mean = 0.00566
+        gwn_std = 0.000541
+    else:
+        raise ValueError
+    T_xi_thresh = gwn_mean + gwn_std
+
+    fmin = 500 # filtering out down to 300, and get weird effects around 300 too due to it
+
 
     if T_xi_id == "int_cor" and xi_max_s < init_xi_max_s:
         raise ValueError("Must have xi_max_s >= init_xi_max_s (at least)!")
