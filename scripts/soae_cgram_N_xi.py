@@ -47,7 +47,7 @@ fmax = np.inf
 
 # Plot
 dpi=300
-plot=0
+plot=1
 plot_T_xi=1
 alpha_sig = 1
 alpha_insig = 0.25
@@ -308,7 +308,7 @@ for T_xi_xi_max_s in [None]:
                 plt.close('all')
                 pc.plot_colossogram(cgram)
                 xmin, _ = plt.xlim()
-                xmax = init_xi_max_s * 1000
+                xmax = 50 if species!="Human" else 1000
                 plt.xlim(xmin, xmax)
                 plt.ylim(flims[species])
                 fn_cgram = f"{species} {wf_idx} Colossogram [{cgram_id}].jpg"

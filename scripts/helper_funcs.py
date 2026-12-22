@@ -465,7 +465,7 @@ def get_params_human_picking():
     win_C = "hann"
     win_meth_C = {"method": "rho", "rho": 1.0, "win_type": win_C}
     # win_meth_C = {"method":"static", "win_type":win_C}
-    win_psd = "C"
+    win_psd = "C" # we use the same as C
     # wf_len_s = get_params_peakc()["wf_len_s"]
     wf_len_s = None
     avg_meth = "power"

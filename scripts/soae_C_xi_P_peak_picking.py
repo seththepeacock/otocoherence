@@ -82,7 +82,7 @@ for pp_type, param_set, subfolder in pp_params_subfolders:
     for wf_fn in wf_fns:
         # Method-specific parameters
         match param_set:
-            case "v3":
+            case "v3": # This is what is used in the final version
                 avg_meth = php["avg_meth"]
                 hpf = "na"
                 hpf_meth = php["hpf_meth"]
@@ -127,7 +127,7 @@ for pp_type, param_set, subfolder in pp_params_subfolders:
 
         # Check window
         if win_PSD == "C":
-            win_PSD = pc.get_win(win_meth_C, tau, xi)[0]
+            win_PSD = pc.get_win(win_meth_C, tau, xi)[0] # so we use the same window in PSD as in C_xi^P
 
         C_xi_thresh_str = f", C_xi_thresh={C_xi_thresh}" if check_C_xi else ""
         meth_id = f"{param_set}, {pp_type}{C_xi_thresh_str}, {php["meth_id"]}"
