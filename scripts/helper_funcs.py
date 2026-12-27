@@ -182,7 +182,7 @@ def get_dirs(root="C:\\Users\\setht\\Dropbox\\Citadel\\GitHub\\otocoherence"):
         os.makedirs(dir, exist_ok=True)
 
     # A couple more
-    dirs["additional_humans"] = os.path.join(dirs["data"], "additional_humans")
+    dirs["additional_humans"] = os.path.join(dirs["data"], "additional_humans (44.1 khz)")
     dirs["pickles_NDDHO"] = os.path.join(dirs["pickles"], "NDDHO")
     dirs["psd_NDDHO"] = os.path.join(dirs["psd"], "NDDHO")
     # dirs["T_xi_int_cor_NDDHO"] = os.path.join(dirs["T_xi_int_cor"], "NDDHO")
@@ -203,10 +203,21 @@ def get_wf_fn(wf_fn=None, species=None, wf_idx=None):
 
 def get_wf(wf_fn=None, species=None, wf_idx=None, wf_len_s=60, demean=True):
     wf_fn = get_wf_fn(wf_fn, species, wf_idx)
-
+    # redundant to prevent late-stage errors
+    match wf_fn:
+        case "AC6rearSOAEwfB1.mat" | "ACsb4rearSOAEwf1.mat" | "ACsb24rearSOAEwfA1.mat" | "ACsb30learSOAEwfA2.mat":
+            subfolder_wf = "anoles (44.1 khz)"
+        case "tokay_GG1rearSOAEwf.mat" | "tokay_GG2rearSOAEwf.mat" | "tokay_GG3rearSOAEwf.mat" | "tokay_GG4rearSOAEwf.mat":
+            subfolder_wf = "tokays (50 khz)"
+        case "ALrearSOAEwf1.mat" | "JIrearSOAEwf2.mat" | "LSrearSOAEwf1.mat" | "TH13RearwaveformSOAE.mat":
+            subfolder_wf = "humans (44.1 khz)"
+        case "Owl2R1.mat" | "Owl7L1.mat":
+            subfolder_wf = "owls (48 khz)"
+        case "TAG6rearSOAEwf1.mat" | "owl_TAG4learSOAEwf1.mat":
+            subfolder_wf = "owls (44.1 khz)"
     # Load wf
     dirs = get_dirs()
-    wf_fp = os.path.join(dirs["data"], wf_fn)
+    wf_fp = os.path.join(dirs["data"], subfolder_wf, wf_fn)
     if species == "Tokay":
         wf = sio.loadmat(wf_fp)["wf"][0]
     elif species == "V Sim Human":
